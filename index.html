@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>JP Residency</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(120deg, #e0f7fa, #80deea);
+      margin: 0;
+      padding: 0;
+      text-align: center;
+    }
+    .container {
+      margin: 30px auto;
+      padding: 20px;
+      max-width: 600px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    button {
+      padding: 10px 20px;
+      margin: 8px;
+      border: none;
+      border-radius: 6px;
+      background: #00796b;
+      color: white;
+      font-size: 16px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #004d40;
+    }
+    input, select {
+      width: 90%;
+      padding: 8px;
+      margin: 6px 0;
+      border: 1px solid #ccc;
+      border-radius: 6px;
+    }
+    .hidden { display: none; }
+    .user-card {
+      border: 1px solid #ccc;
+      margin: 10px;
+      padding: 10px;
+      border-radius: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h2>JP Residency Portal</h2>
+    <div id="mainMenu">
+      <button onclick="showSection('registerForm')">New Registration</button>
+      <button onclick="showSection('loginForm')">Already Registered</button>
+      <button onclick="showSection('ownerLogin')">Owner Login</button>
+    </div>
+
+    <!-- New Registration -->
+    <div id="registerForm" class="hidden">
+      <h3>New Registration</h3>
+      <input type="text" id="fullName" placeholder="Full Name" required />
+      <input type="text" id="phone" placeholder="Phone Number" required />
+      <input type="email" id="email" placeholder="Email ID" required />
+      <input type="text" id="aadhaar" placeholder="Aadhaar Number" required />
+      <select id="idType">
+        <option value="Aadhaar">Aadhaar</option>
+        <option value="Voter ID">Voter ID</option>
+        <option value="PAN">PAN</option>
+      </select>
+      <input type="date" id="dateLiving" placeholder="Date of Living" required />
+      <input type="number" id="numGuests" placeholder="Number of Living Guests" required />
+      <input type="number" id="roomRent" placeholder="Room Rent per Month" required />
+      <input type="number" id="advancePaid" placeholder="Advance Paid" required />
+      <input type="number" id="prevReading" placeholder="Previous Electric Meter Reading" required />
+      <label>Aadhaar Card Image: <input type="file" id="aadhaarImg" accept="image/*" /></label><br/>
+      <label>Signature Image: <input type="file" id="signImg" accept="image/*" /></label><br/>
+      <input type="password" id="password" placeholder="Set Password" required />
+      <button onclick="registerUser()">Submit</button>
+      <p id="regResult"></p>
+      <button onclick="goBack()">Back</button>
+    </div>
+
+    <!-- Already Registered -->
+    <div id="loginForm" class="hidden">
+      <h3>Already Registered</h3>
+      <input type="text" id="loginReg" placeholder="Registration Number" required />
+      <input type="password" id="loginPass" placeholder="Password" required />
+      <button onclick="loginUser()">Login</button>
+      <div id="userDetails"></div>
+      <button onclick="goBack()">Back</button>
+    </div>
+
+    <!-- Owner Login -->
+    <div id="ownerLogin" class="hidden">
+      <h3>Owner Login</h3>
+      <input type="password" id="ownerPass" placeholder="Owner Password" required />
+      <button onclick="ownerLogin()">Login</button>
+      <div id="allUsers"></div>
+      <button onclick="goBack()">Back</button>
+    </div>
+  </div>
+
+  <!-- Firebase -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+    import { getDatabase, ref, set, get, child, update } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyB-e_jlc5bQHfoGZj75oHh-3Pf6YfP4dl4",
+      authDomain: "jp-residency-7c40a.firebaseapp.com",
+      databaseURL: "https://jp-residency-7c40a-default-rtdb.firebaseio.com",
+      projectId: "jp-residency-7c40a",
+      storageBucket: "jp-residency-7c40a.firebasestorage.app",
+      messagingSenderId: "509355957860",
+      appId: "1:509355957860:web:aa4b3353966dd39f62c971"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getDatabase(app);
+
+    // Show/Hide sections
+    window.showSection = (id) => {
+      document.querySelectorAll(".container > div").forEach(div => div.classList.add("hidden"));
+      document.getElementById(id).classList.remove("hidden");
+    };
+    window.goBack = () => {
+      document.querySelectorAll(".container > div").forEach(div => div.classList.add("hidden"));
+      document.getElementById("mainMenu").classList.remove("hidden");
+    };
+
+    // New Registration
+    window.registerUser = async () => {
+      const fullName = document.getElementById("fullName").value;
+      const phone = document.getElementById("phone").value;
+      const email = document.getElementById("email").value;
+      const aadhaar = document.getElementById("aadhaar").value;
+      const idType = document.getElementById("idType").value;
+      const dateLiving = document.getElementById("dateLiving").value;
+      const numGuests = document.getElementById("numGuests").value;
+      const roomRent = document.getElementById("roomRent").value;
+      const advancePaid = document.getElementById("advancePaid").value;
+      const prevReading = document.getElementById("prevReading").value;
+      const password = document.getElementById("password").value;
+
+      if (!fullName || !phone || !aadhaar || !password) {
+        alert("Please fill all required fields");
+        return;
+      }
+
+      // Generate 4-digit Registration Number
+      const regNum = Math.floor(1000 + Math.random() * 9000);
+
+      await set(ref(db, "users/" + regNum), {
+        fullName, phone, email, aadhaar, idType,
+        dateLiving, numGuests, roomRent, advancePaid,
+        prevReading, password
+      });
+
+      document.getElementById("regResult").innerText = "Registration Successful! Your Number: " + regNum;
+    };
+
+    // Already Registered Login
+    window.loginUser = async () => {
+      const reg = document.getElementById("loginReg").value;
+      const pass = document.getElementById("loginPass").value;
+
+      const snapshot = await get(child(ref(db), "users/" + reg));
+      if (snapshot.exists()) {
+        const data = snapshot.val();
+        if (data.password === pass) {
+          document.getElementById("userDetails").innerHTML = `
+            <h4>User Details</h4>
+            Name: ${data.fullName}<br/>
+            Phone: ${data.phone}<br/>
+            Email: ${data.email}<br/>
+            Aadhaar: ${data.aadhaar}<br/>
+            Room Rent: ${data.roomRent}<br/>
+          `;
+        } else {
+          alert("Incorrect password");
+        }
+      } else {
+        alert("User not found");
+      }
+    };
+
+    // Owner Login
+    window.ownerLogin = async () => {
+      const pass = document.getElementById("ownerPass").value;
+      if (pass !== "owner123") { // Owner password fixed
+        alert("Wrong owner password");
+        return;
+      }
+
+      const snapshot = await get(child(ref(db), "users"));
+      if (snapshot.exists()) {
+        const users = snapshot.val();
+        let html = "<h4>All Users</h4>";
+        for (let reg in users) {
+          let u = users[reg];
+          html += `
+            <div class="user-card">
+              <b>${u.fullName}</b> (Reg: ${reg})<br/>
+              Phone: <input value="${u.phone}" id="phone-${reg}"/><br/>
+              Rent: <input value="${u.roomRent}" id="rent-${reg}"/><br/>
+              <button onclick="updateUser('${reg}')">Update Changes</button>
+            </div>
+          `;
+        }
+        document.getElementById("allUsers").innerHTML = html;
+      }
+    };
+
+    // Update by Owner
+    window.updateUser = async (reg) => {
+      const phone = document.getElementById("phone-" + reg).value;
+      const rent = document.getElementById("rent-" + reg).value;
+      await update(ref(db, "users/" + reg), { phone, roomRent: rent });
+      alert("Updated Successfully!");
+    };
+  </script>
+</body>
+</html>
